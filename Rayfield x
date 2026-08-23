@@ -1,0 +1,488 @@
+-- Appaii22 Hub (Mobile Optimized Edition + New Features)
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+local player = game.Players.LocalPlayer
+local Players = game.Players
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+local CoreGui = game:GetService("CoreGui")
+local Lighting = game:GetService("Lighting")
+local TeleportService = game:GetService("TeleportService")
+local camera = Workspace.CurrentCamera
+local mouse = player:GetMouse()
+
+local Window = Rayfield:CreateWindow({
+    Name = "Appaii22 Hub 🌟 (Mobile)",
+    LoadingTitle = "กำลังโหลด Appaii22...",
+    LoadingSubtitle = "by You (Mobile Edition)",
+    ConfigurationSaving = { Enabled = false },
+    Discord = { Enabled = false },
+    KeySystem = false,
+    Theme = "Amethyst",
+})
+
+-- [ระบบเสริม] แสดง FPS และ Ping บนจออัตโนมัติ
+local fpsGui = Instance.new("ScreenGui", CoreGui)
+fpsGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+local fpsLabel = Instance.new("TextLabel", fpsGui)
+fpsLabel.Size = UDim2.new(0, 160, 0, 30)
+fpsLabel.Position = UDim2.new(0, 10, 0, 10)
+fpsLabel.BackgroundTransparency = 0.5
+fpsLabel.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+fpsLabel.TextColor3 = Color3.fromRGB(0, 255, 0)
+fpsLabel.TextSize = 14
+fpsLabel.Font = Enum.Font.SourceSansBold
+Instance.new("UICorner", fpsLabel).CornerRadius = UDim.new(0.3, 0)
+
+RunService.RenderStepped:Connect(function(dt)
+    local fps = math.floor(1 / dt)
+    local ping = 0
+    pcall(function()
+        ping = math.floor(player:GetNetworkPing() * 1000)
+    end)
+    fpsLabel.Text = " FPS: " .. fps .. " | Ping: " .. ping .. "ms"
+end)
+
+local MainTab = Window:CreateTab("เมนูหลัก", 4483362458)
+local FlyTab = Window:CreateTab("เมนูบิน", 4483362458)
+local PlayerTab = Window:CreateTab("ผู้เล่น & ESP", 4483362458)
+local ExtraTab = Window:CreateTab("เมนูเสริม", 4483362458)
+
+-- ==========================================
+-- [แท็บที่ 1] เมนูหลัก
+-- ==========================================
+local infJumpEnabled = false
+MainTab:CreateToggle({
+    Name = "Infinite Jump (กระโดดไม่จำกัด)",
+    CurrentValue = false,
+    Callback = function(Value) infJumpEnabled = Value end,
+})
+
+UserInputService.JumpRequest:Connect(function()
+    if infJumpEnabled and player.Character then
+        local humanoid = player.Character:FindFirstChildOfClass("Humanoid")
+        if humanoid then humanoid:ChangeState(Enum.HumanoidStateType.Jumping) end
+    end
+end)
+
+local noclipEnabled = false
+MainTab:CreateToggle({
+    Name = "Noclip (ทะลุกำแพง)",
+    CurrentValue = false,
+    Callback = function(Value) noclipEnabled = Value end,
+})
+
+RunService.Stepped:Connect(function()
+    if noclipEnabled and player.Character then
+        for _, part in pairs(player.Character:GetDescendants()) do
+            if part:IsA("BasePart") and part.CanCollide then part.CanCollide = false end
+        end
+    end
+end)
+
+MainTab:CreateSlider({
+    Name = "ความเร็วการวิ่ง (WalkSpeed)",
+    Range = {1, 100},
+    Increment = 1,
+    CurrentValue = 16,
+    Callback = function(Value)
+        if player.Character and player.Character:FindFirstChildOfClass("Humanoid") then
+            player.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = Value
+        end
+    end,
+})
+
+-- ==========================================
+-- [แท็บที่ 2] เมนูบิน (สำหรับมือถือมีปุ่มกดบนจอ)
+-- ==========================================
+local flying = false
+local flySpeed = 50
+local bfos, bg, flyGui, controlConn
+local mF, mB, mL, mR, mU, mD = false, false, false, false, false, false
+
+local function createFlyControls()
+    if flyGui then flyGui:Destroy() end
+    flyGui = Instance.new("ScreenGui", CoreGui)
+    flyGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+    local function createBtn(text, pos, size)
+        local btn = Instance.new("TextButton", flyGui)
+        btn.BackgroundColor3 = Color3.fromRGB(138, 43, 226)
+        btn.BackgroundTransparency = 0.3
+        btn.Position = pos
+        btn.Size = size
+        btn.Font = Enum.Font.SourceSansBold
+        btn.Text = text
+        btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+        btn.TextSize = 18
+        Instance.new("UICorner", btn).CornerRadius = UDim.new(0.3, 0)
+        return btn
+    end
+
+    local fBtn = createBtn("เดินหน้า", UDim2.new(0.1, 0, 0.50, 0), UDim2.new(0, 70, 0, 40))
+    local bBtn = createBtn("ถอยหลัง", UDim2.new(0.1, 0, 0.72, 0), UDim2.new(0, 70, 0, 40))
+    local lBtn = createBtn("ซ้าย", UDim2.new(0.02, 0, 0.61, 0), UDim2.new(0, 60, 0, 40))
+    local rBtn = createBtn("ขวา", UDim2.new(0.19, 0, 0.61, 0), UDim2.new(0, 60, 0, 40))
+    local uBtn = createBtn("ขึ้น ⬆", UDim2.new(0.88, 0, 0.50, 0), UDim2.new(0, 70, 0, 40))
+    local dBtn = createBtn("ลง ⬇", UDim2.new(0.88, 0, 0.72, 0), UDim2.new(0, 70, 0, 40))
+
+    fBtn.MouseButton1Down:Connect(function() mF = true end) fBtn.MouseButton1Up:Connect(function() mF = false end)
+    bBtn.MouseButton1Down:Connect(function() mB = true end) bBtn.MouseButton1Up:Connect(function() mB = false end)
+    lBtn.MouseButton1Down:Connect(function() mL = true end) lBtn.MouseButton1Up:Connect(function() mL = false end)
+    rBtn.MouseButton1Down:Connect(function() mR = true end) rBtn.MouseButton1Up:Connect(function() mR = false end)
+    uBtn.MouseButton1Down:Connect(function() mU = true end) uBtn.MouseButton1Up:Connect(function() mU = false end)
+    dBtn.MouseButton1Down:Connect(function() mD = true end) dBtn.MouseButton1Up:Connect(function() mD = false end)
+end
+
+FlyTab:CreateToggle({
+    Name = "เปิด/ปิด ระบบบิน (Fly)",
+    CurrentValue = false,
+    Callback = function(Value)
+        flying = Value
+        local char = player.Character
+        if not char then return end
+        local hrp = char:FindFirstChild("HumanoidRootPart")
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if not hrp or not hum then return end
+
+        if flying then
+            hum.PlatformStand = true
+            bg = Instance.new("BodyGyro", hrp)
+            bg.P = 9e4 bg.maxTorque = Vector3.new(9e9, 9e9, 9e9) bg.cframe = hrp.CFrame
+            bfos = Instance.new("BodyVelocity", hrp)
+            bfos.velocity = Vector3.new(0,0,0) bfos.maxForce = Vector3.new(9e9, 9e9, 9e9)
+            createFlyControls()
+            
+            controlConn = RunService.RenderStepped:Connect(function()
+                if not flying then return end
+                local cam = Workspace.CurrentCamera
+                local dir = Vector3.new(0,0,0)
+                if mF then dir = dir + cam.CFrame.LookVector end
+                if mB then dir = dir - cam.CFrame.LookVector end
+                if mL then dir = dir - cam.CFrame.RightVector end
+                if mR then dir = dir + cam.CFrame.RightVector end
+                if mU then dir = dir + Vector3.new(0,1,0) end
+                if mD then dir = dir - Vector3.new(0,1,0) end
+                bfos.velocity = dir * flySpeed
+                bg.cframe = cam.CFrame
+            end)
+        else
+            if controlConn then controlConn:Disconnect() end
+            if flyGui then flyGui:Destroy() end
+            hum.PlatformStand = false
+            if bfos then bfos:Destroy() end
+            if bg then bg:Destroy() end
+            mF, mB, mL, mR, mU, mD = false, false, false, false, false, false
+        end
+    end,
+})
+
+FlyTab:CreateSlider({
+    Name = "ความเร็วการบิน (Fly Speed)",
+    Range = {10, 300},
+    Increment = 5,
+    CurrentValue = 50,
+    Callback = function(Value) flySpeed = Value end,
+})
+
+-- ==========================================
+-- [แท็บที่ 3] ผู้เล่น & ESP
+-- ==========================================
+local espEnabled = false
+PlayerTab:CreateToggle({
+    Name = "👁️ ESP Highlight (มองทะลุกำแพง)",
+    CurrentValue = false,
+    Callback = function(Value)
+        espEnabled = Value
+        while espEnabled do
+            for _, p in pairs(Players:GetPlayers()) do
+                if p ~= player and p.Character then
+                    if not p.Character:FindFirstChild("AppaiiHighlight") then
+                        local hl = Instance.new("Highlight")
+                        hl.Name = "AppaiiHighlight"
+                        hl.Adornee = p.Character
+                        hl.FillColor = Color3.fromRGB(0, 255, 0)
+                        hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+                        hl.Parent = p.Character
+                    end
+                end
+            end
+            task.wait(1)
+        end
+        for _, p in pairs(Players:GetPlayers()) do
+            if p.Character and p.Character:FindFirstChild("AppaiiHighlight") then
+                p.Character.AppaiiHighlight:Destroy()
+            end
+        end
+    end,
+})
+
+local nameEspEnabled = false
+PlayerTab:CreateToggle({
+    Name = "🏷️ ESP Name (แสดงชื่อผู้เล่นทะลุกำแพง)",
+    CurrentValue = false,
+    Callback = function(Value)
+        nameEspEnabled = Value
+        while nameEspEnabled do
+            for _, p in pairs(Players:GetPlayers()) do
+                if p ~= player and p.Character and p.Character:FindFirstChild("Head") then
+                    if not p.Character.Head:FindFirstChild("AppaiiNameTag") then
+                        local bgGui = Instance.new("BillboardGui")
+                        bgGui.Name = "AppaiiNameTag"
+                        bgGui.Adornee = p.Character.Head
+                        bgGui.Size = UDim2.new(0, 100, 0, 50)
+                        bgGui.StudsOffset = Vector3.new(0, 2.5, 0)
+                        bgGui.AlwaysOnTop = true
+
+                        local txt = Instance.new("TextLabel", bgGui)
+                        txt.Size = UDim2.new(1, 0, 1, 0)
+                        txt.BackgroundTransparency = 1
+                        txt.Text = p.Name
+                        txt.TextColor3 = Color3.fromRGB(0, 255, 0)
+                        txt.TextScaled = true
+                        txt.Font = Enum.Font.SourceSansBold
+                        txt.TextStrokeTransparency = 0
+
+                        bgGui.Parent = p.Character.Head
+                    end
+                end
+            end
+            task.wait(1)
+        end
+        for _, p in pairs(Players:GetPlayers()) do
+            if p.Character and p.Character:FindFirstChild("Head") then
+                local tag = p.Character.Head:FindFirstChild("AppaiiNameTag")
+                if tag then tag:Destroy() end
+            end
+        end
+    end,
+})
+
+local itemEspEnabled = false
+PlayerTab:CreateToggle({
+    Name = "📦 ESP Items/Objects (เรืองแสงวัตถุในแมพ)",
+    CurrentValue = false,
+    Callback = function(Value)
+        itemEspEnabled = Value
+        while itemEspEnabled do
+            for _, obj in pairs(Workspace:GetDescendants()) do
+                if obj:IsA("Model") and obj ~= player.Character and not Players:GetPlayerFromCharacter(obj) then
+                    if not obj:FindFirstChild("AppaiiItemHighlight") then
+                        local hl = Instance.new("Highlight")
+                        hl.Name = "AppaiiItemHighlight"
+                        hl.Adornee = obj
+                        hl.FillColor = Color3.fromRGB(255, 165, 0)
+                        hl.OutlineColor = Color3.fromRGB(255, 255, 255)
+                        hl.Parent = obj
+                    end
+                end
+            end
+            task.wait(2)
+        end
+        for _, obj in pairs(Workspace:GetDescendants()) do
+            if obj:IsA("Model") and obj:FindFirstChild("AppaiiItemHighlight") then
+                obj.AppaiiItemHighlight:Destroy()
+            end
+        end
+    end,
+})
+
+PlayerTab:CreateButton({
+    Name = "🛡️ เปิดระบบกันหลุด (Anti-AFK)",
+    Callback = function()
+        local vu = game:GetService("VirtualUser")
+        player.Idled:Connect(function()
+            vu:Button2Down(Vector2.new(0,0), Workspace.CurrentCamera.CFrame)
+            task.wait(1)
+            vu:Button2Up(Vector2.new(0,0), Workspace.CurrentCamera.CFrame)
+        end)
+        Rayfield:Notify({Title = "เปิดใช้งานแล้ว", Content = "คุณจะไม่หลุดออกจากเกมเมื่อปล่อยทิ้งไว้", Duration = 3})
+    end,
+})
+
+-- ==========================================
+-- [แท็บที่ 4] เมนูเสริม (เพิ่มฟังก์ชันใหม่เข้าไปแล้ว)
+-- ==========================================
+local fbConn
+ExtraTab:CreateToggle({
+    Name = "☀️ Fullbright (มองเห็นในที่มืดสว่างชัดเจน)",
+    CurrentValue = false,
+    Callback = function(Value)
+        if Value then
+            Lighting.Brightness = 2 Lighting.ClockTime = 14 Lighting.GlobalShadows = false
+            fbConn = RunService.RenderStepped:Connect(function()
+                Lighting.Brightness = 2 Lighting.ClockTime = 14 Lighting.GlobalShadows = false
+            end)
+        else
+            if fbConn then fbConn:Disconnect() end
+            Lighting.Brightness = 1 Lighting.GlobalShadows = true
+        end
+    end,
+})
+
+ExtraTab:CreateSlider({
+    Name = "🧗 ความสูงการกระโดด (JumpPower)",
+    Range = {50, 350},
+    Increment = 5,
+    CurrentValue = 50,
+    Callback = function(Value)
+        if player.Character and player.Character:FindFirstChildOfClass("Humanoid") then
+            local hum = player.Character:FindFirstChildOfClass("Humanoid")
+            hum.UseJumpPower = true hum.JumpPower = Value
+        end
+    end,
+})
+
+ExtraTab:CreateSlider({
+    Name = "👁️ ปรับมุมมอง FOV (ความกว้างหน้าจอ)",
+    Range = {70, 120},
+    Increment = 1,
+    CurrentValue = 70,
+    Callback = function(Value)
+        camera.FieldOfView = Value
+    end,
+})
+
+ExtraTab:CreateSlider({
+    Name = "🌙 ปรับแรงโน้มถ่วง (Gravity / ตัวเบา)",
+    Range = {0, 196},
+    Increment = 5,
+    CurrentValue = 196,
+    Callback = function(Value)
+        Workspace.Gravity = Value
+    end,
+})
+
+-- [ฟังก์ชันใหม่ 1] โหมดล่องหน
+ExtraTab:CreateButton({
+    Name = "👻 โหมดล่องหน (Invisibility)",
+    Callback = function()
+        local char = player.Character
+        if char and char:FindFirstChild("HumanoidRootPart") then
+            for _, v in pairs(char:GetDescendants()) do
+                if v:IsA("BasePart") and v.Name ~= "HumanoidRootPart" then
+                    v.Transparency = 1
+                elseif v:IsA("Decal") then
+                    v.Transparency = 1
+                end
+            end
+            Rayfield:Notify({Title = "ล่องหนสำเร็จ", Content = "ตัวละครของคุณหายตัวแล้ว (รีเซ็ตเพื่อกลับปกติ)", Duration = 3})
+        end
+    end,
+})
+
+-- [ฟังก์ชันใหม่ 2] SpinBot หมุนตัวรอบทิศ
+local spinning = false
+local spinConn
+ExtraTab:CreateToggle({
+    Name = "🌀 SpinBot (หมุนตัวความเร็วสูง)",
+    CurrentValue = false,
+    Callback = function(Value)
+        spinning = Value
+        if spinning then
+            spinConn = RunService.RenderStepped:Connect(function()
+                if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+                    player.Character.HumanoidRootPart.CFrame = player.Character.HumanoidRootPart.CFrame * CFrame.Angles(0, math.rad(50), 0)
+                end
+            end)
+        else
+            if spinConn then spinConn:Disconnect() end
+        end
+    end,
+})
+
+-- [ฟังก์ชันใหม่ 3] ปลดล็อกซูมกล้องไกลสุดขีด
+ExtraTab:CreateButton({
+    Name = "🎯 ปลดล็อกซูมกล้องไกลสุดขีด",
+    Callback = function()
+        player.CameraMaxZoomDistance = 999999
+        player.CameraMinZoomDistance = 0.5
+        Rayfield:Notify({Title = "สำเร็จ", Content = "สามารถซูมกล้องออกไปดูวิวไกลๆ ได้แล้ว!", Duration = 3})
+    end,
+})
+
+-- ระบบกดจิ้มหน้าจอเพื่อวาร์ป (เหมาะกับมือถือ)
+ExtraTab:CreateButton({
+    Name = "📍 เปิดเครื่องมือจิ้มวาร์ป (Click TP Tool)",
+    Callback = function()
+        local tool = Instance.new("Tool")
+        tool.RequiresHandle = false
+        tool.Name = "เครื่องมือจิ้มวาร์ป"
+        tool.Activated:Connect(function()
+            local pos = mouse.Hit + Vector3.new(0, 3, 0)
+            if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+                player.Character.HumanoidRootPart.CFrame = CFrame.new(pos.Position)
+            end
+        end)
+        tool.Parent = player.Backpack
+        Rayfield:Notify({Title = "สำเร็จ", Content = "หยิบเครื่องมือ 'เครื่องมือจิ้มวาร์ป' จากช่องเก็บของ แล้วกดจิ้มพื้นเพื่อวาร์ป!", Duration = 4})
+    end,
+})
+
+ExtraTab:CreateButton({
+    Name = "💀 รีเซ็ตตัวละครด่วน (Instant Reset)",
+    Callback = function()
+        if player.Character and player.Character:FindFirstChildOfClass("Humanoid") then
+            player.Character:FindFirstChildOfClass("Humanoid").Health = 0
+            Rayfield:Notify({Title = "รีเซ็ตสำเร็จ", Content = "กำลังเกิดใหม่...", Duration = 1.5})
+        end
+    end,
+})
+
+local savedPos = nil
+ExtraTab:CreateButton({
+    Name = "📌 บันทึกตำแหน่งปัจจุบัน",
+    Callback = function()
+        if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            savedPos = player.Character.HumanoidRootPart.CFrame
+            Rayfield:Notify({Title = "สำเร็จ", Content = "บันทึกจุดวาร์ปแล้ว", Duration = 2})
+        end
+    end,
+})
+
+ExtraTab:CreateButton({
+    Name = "🚀 วาร์ปกลับจุดที่บันทึก",
+    Callback = function()
+        if savedPos and player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+            player.Character.HumanoidRootPart.CFrame = savedPos
+        end
+    end,
+})
+
+ExtraTab:CreateButton({
+    Name = "🔄 รีจอยเซิร์ฟเวอร์เดิม (Rejoin)",
+    Callback = function()
+        TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, player)
+    end,
+})
+
+ExtraTab:CreateButton({
+    Name = "🔀 สุ่มย้ายไปเซิร์ฟเวอร์อื่น (Server Hop)",
+    Callback = function()
+        local servers = {}
+        local req = game:HttpGet("https://games.roblox.com/v1/games/"..game.PlaceId.."/servers/Public?sortOrder=Asc&limit=100")
+        local body = game:GetService("HttpService"):JSONDecode(req)
+        for _, s in pairs(body.data) do
+            if s.playing < s.maxPlayers and s.id ~= game.JobId then
+                table.insert(servers, s.id)
+            end
+        end
+        if #servers > 0 then
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, servers[math.random(1, #servers)], player)
+        else
+            Rayfield:Notify({Title = "แจ้งเตือน", Content = "ไม่พบเซิร์ฟเวอร์อื่นในขณะนี้", Duration = 2})
+        end
+    end,
+})
+
+ExtraTab:CreateButton({
+    Name = "⚡ Boost FPS (ลดแลคภาพลื่น)",
+    Callback = function()
+        Lighting.GlobalShadows = false
+        for _, v in pairs(Workspace:GetDescendants()) do
+            if v:IsA("BasePart") then v.Material = Enum.Material.SmoothPlastic v.Reflectance = 0
+            elseif v:IsA("Decal") or v:IsA("Texture") then v.Transparency = 1 end
+        end
+        Rayfield:Notify({Title = "สำเร็จ", Content = "เร่งความลื่นเรียบร้อย", Duration = 2})
+    end,
+})
